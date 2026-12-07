@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Savings Goals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f8f6;--surface:#fff;--ink:#1c2927;--muted:#5d6d6a;--line:#d8dfdc;--teal:#0f5c54;--gold:#c9962b;--track:#e5ebe8;--danger:#a3382f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121917;--surface:#1b2623;--ink:#e8efec;--muted:#93a39f;--line:#2e3d39;--teal:#4fb3a6;--gold:#e0b24a;--track:#2a3733;--danger:#e27b72;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:28px 16px 64px}
+h1{font-size:clamp(2rem,6vw,2.8rem);font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0 0 24px}
+.total{background:var(--teal);color:#fff;border-radius:14px;padding:20px;margin-bottom:20px}
+@media(prefers-color-scheme:dark){.total{color:#0d1513}}
+.total .big{font-size:clamp(1.8rem,7vw,2.6rem);font-weight:800;letter-spacing:-.02em}
+.total .of{opacity:.85}
+.bar{height:10px;border-radius:99px;background:var(--track);overflow:hidden}
+.total .bar{background:rgba(255,255,255,.28);margin-top:12px}
+.fill{height:100%;background:var(--gold);border-radius:99px;transition:width .3s}
+form.add{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin-bottom:24px}
+label{display:flex;flex-direction:column;font-size:.8rem;color:var(--muted);gap:4px}
+input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 16px;background:var(--teal);color:#fff;cursor:pointer;align-self:end}
+@media(prefers-color-scheme:dark){button{color:#0d1513}}
+button.ghost{background:none;color:var(--danger);padding:6px 8px;font-weight:400;font-size:.85rem}
+.goal{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+.goal.done{border-color:var(--gold)}
+.head{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.name{font-weight:600;font-size:1.1rem;border-color:transparent;background:transparent;padding:4px 6px;margin-left:-6px}
+.name:hover,.name:focus{border-color:var(--line)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.meta{display:flex;justify-content:space-between;font-size:.9rem;color:var(--muted);margin-top:8px}
+.empty{text-align:center;color:var(--muted);padding:32px 0}
+@media(max-width:560px){form.add{grid-template-columns:1fr 1fr}form.add label:first-child{grid-column:1/-1}form.add button{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Savings goals</h1>
+<p class="sub">Name a goal, set a target, and record what you've set aside.</p>
+
+<section class="total" aria-live="polite">
+  <div class="big" id="tSaved">$0.00</div>
+  <div class="of" id="tOf">saved across 0 goals</div>
+  <div class="bar"><div class="fill" id="tFill" style="width:0"></div></div>
+</section>
+
+<form class="add" id="addForm">
+  <label>Goal name<input id="gName" required maxlength="60" placeholder="Emergency fund"></label>
+  <label>Target ($)<input id="gTarget" type="number" min="0.01" step="0.01" required inputmode="decimal"></label>
+  <label>Saved so far ($)<input id="gSaved" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>
+  <button type="submit">Add goal</button>
+</form>
+
+<div id="list"></div>
+</main>
+<script>
+(function(){
+  var KEY="savings-goals-v1", goals=[];
+  try{goals=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){goals=[]}
+  var $=function(id){return document.getElementById(id)};
+  var money=function(n){return "$"+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})};
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(goals))}catch(e){}}
+  function pct(g){return g.target>0?Math.min(100,g.saved/g.target*100):0}
+
+  function totals(){
+    var s=0,t=0;goals.forEach(function(g){s+=g.saved;t+=g.target});
+    $("tSaved").textContent=money(s);
+    $("tOf").textContent=goals.length?"of "+money(t)+" target across "+goals.length+(goals.length===1?" goal":" goals"):"saved across 0 goals";
+    $("tFill").style.width=(t>0?Math.min(100,s/t*100):0)+"%";
+  }
+
+  function el(tag,props,kids){
+    var e=document.createElement(tag);
+    for(var k in props){if(k==="class")e.className=props[k];else if(k==="text")e.textContent=props[k];else e[k]=props[k]}
+    (kids||[]).forEach(function(c){e.appendChild(c)});return e;
+  }
+
+  function labeled(text,input){return el("label",{},[document.createTextNode(text),input])}
+
+  function render(){
+    var list=$("list");list.textContent="";
+    if(!goals.length){list.appendChild(el("p",{class:"empty",text:"No goals yet. Add your first one above."}));totals();return}
+    goals.forEach(function(g){
+      var done=g.saved>=g.target;
+      var card=el("div",{class:"goal"+(done?" done":"")});
+      var name=el("input",{class:"name",value:g.name,maxLength:60});
+      name.setAttribute("aria-label","Goal name");
+      name.onchange=function(){g.name=name.value.trim()||g.name;name.value=g.name;save()};
+      var del=el("button",{class:"ghost",type:"button",text:"Delete"});
+      del.onclick=function(){if(confirm('Delete "'+g.name+'"?')){goals=goals.filter(function(x){return x!==g});save();render()}};
+      card.appendChild(el("div",{class:"head"},[name,del]));
+
+      var saved=el("input",{type:"number",min:0,step:"0.01",value:g.saved,inputMode:"decimal"});
+      var target=el("input",{type:"number",min:0.01,step:"0.01",value:g.target,inputMode:"decimal"});
+      var fill=el("div",{class:"fill"});fill.style.width=pct(g)+"%";
+      var left=el("span"),pc=el("span");
+      function upd(){fill.style.width=pct(g)+"%";pc.textContent=Math.round(pct(g))+"%";
+        left.textContent=g.saved>=g.target?(g.saved>g.target?money(g.saved-g.target)+" over target":"Goal reached"):money(g.target-g.saved)+" to go";
+        card.className="goal"+(g.saved>=g.target?" done":"");totals()}
+      saved.oninput=function(){g.saved=Math.max(0,parseFloat(saved.value)||0);save();upd()};
+      target.oninput=function(){var v=parseFloat(target.value);if(v>0){g.target=v;save();upd()}};
+      card.appendChild(el("div",{class:"row"},[labeled("Saved ($)",saved),labeled("Target ($)",target)]));
+      card.appendChild(el("div",{class:"bar",role:"progressbar"},[fill]));
+      card.appendChild(el("div",{class:"meta"},[left,pc]));
+      upd();list.appendChild(card);
+    });
+    totals();
+  }
+
+  $("addForm").onsubmit=function(e){
+    e.preventDefault();
+    var name=$("gName").value.trim(),target=parseFloat($("gTarget").value),saved=parseFloat($("gSaved").value)||0;
+    if(!name||!(target>0))return;
+    goals.push({name:name,target:target,saved:Math.max(0,saved)});
+    save();$("addForm").reset();$("gName").focus();render();
+  };
+  render();
+})();
+</script>
+</body>
+</html>
